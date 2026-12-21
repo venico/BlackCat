@@ -11,7 +11,7 @@ final class AgentKeyframeToolTests: XCTestCase {
 
     /// 不写 clip / 写 selected：用当前选中的那一段
     func testSetKeyframesUsesSelectedClip() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let v = VideoClip(assetID: UUID(), startTime: 0, endTime: 10)
         p.videoTracks[0].clips = [v]
         XCTAssertTrue(run("set_keyframes", ["keyframes": [["property": "opacity", "time": 1, "value": 0]]], p).isError,
@@ -28,7 +28,7 @@ final class AgentKeyframeToolTests: XCTestCase {
 
     /// 字幕几百句时 list_tracks 每条轨只列前一部分，视频轨照样看得到；点名轨道能看全部
     func testListTracksCapsLongTracksSoVideoStaysVisible() async {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.subtitleTracks = [Track(clips: (0..<300).map {
             SubtitleClip(text: "第\($0)句", startTime: Double($0), endTime: Double($0) + 1) })]
         p.overlayTrackOrder = [.subtitle(p.subtitleTracks[0].id)] + p.overlayTrackOrder
@@ -55,7 +55,7 @@ final class AgentKeyframeToolTests: XCTestCase {
     }
 
     func testSetKeyframesConvertsUIUnitsForVideo() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let v = VideoClip(assetID: UUID(), startTime: 0, endTime: 10)
         p.videoTracks[0].clips = [v]
         let id = String(v.id.uuidString.prefix(8))
@@ -79,7 +79,7 @@ final class AgentKeyframeToolTests: XCTestCase {
     }
 
     func testEasingAndDelayAreStored() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let v = VideoClip(assetID: UUID(), startTime: 0, endTime: 10)
         p.videoTracks[0].clips = [v]
         let id = String(v.id.uuidString.prefix(8))
@@ -95,7 +95,7 @@ final class AgentKeyframeToolTests: XCTestCase {
     }
 
     func testTextFontSizeAndUnsupportedProperty() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let t = TextClip(text: "标题", startTime: 0, endTime: 6)
         p.textTracks = [Track(clips: [t])]
         let id = String(t.id.uuidString.prefix(8))
@@ -111,7 +111,7 @@ final class AgentKeyframeToolTests: XCTestCase {
     }
 
     func testAudioVolumeAndDelete() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let a = AudioClip(assetID: UUID(), startTime: 0, endTime: 8)
         p.audioTracks[0].clips = [a]
         let id = String(a.id.uuidString.prefix(8))
@@ -128,7 +128,7 @@ final class AgentKeyframeToolTests: XCTestCase {
     }
 
     func testBadInputs() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let v = VideoClip(assetID: UUID(), startTime: 0, endTime: 5)
         p.videoTracks[0].clips = [v]
         let id = String(v.id.uuidString.prefix(8))

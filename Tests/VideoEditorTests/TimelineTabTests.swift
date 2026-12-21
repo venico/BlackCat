@@ -91,13 +91,14 @@ final class TimelineTabTests: XCTestCase {
 
     /// 新建的标签页得能显示出轨道来。
     /// 轨道区是照 overlayTrackOrder / videoSectionOrder 画的，
-    /// 这三张表空着的话六条空轨一条都不显示 —— 看着就是「新建的没有轨道」
+    /// 这三张表空着的话默认空轨一条都不显示 —— 看着就是「新建的没有轨道」
     func testNewTabHasPopulatedOrderTables() {
         let p = ProjectState()
         p.addTimelineTab()
         XCTAssertFalse(p.overlayTrackOrder.isEmpty, "叠加层顺序表空着，图片/字幕/文字/图形都不会显示")
         XCTAssertFalse(p.videoSectionOrder.isEmpty, "视频顺序表空着，视频轨不显示")
-        XCTAssertFalse(p.audioSectionOrder.isEmpty, "音频顺序表空着，音频轨不显示")
+        // v7.1.0 起新标签页没有音频轨（加音频时才建），顺序表跟轨道条数对得上就行
+        XCTAssertEqual(p.audioSectionOrder.count, p.audioTracks.count, "音频顺序表要跟音频轨对齐")
     }
 
     /// 删光之后、再加素材时自动建出来的那条也一样（v6.4.0 起删光进空状态，加素材才补）
@@ -107,6 +108,6 @@ final class TimelineTabTests: XCTestCase {
         p.ensureTimelineTab()
         XCTAssertFalse(p.overlayTrackOrder.isEmpty)
         XCTAssertFalse(p.videoSectionOrder.isEmpty)
-        XCTAssertFalse(p.audioSectionOrder.isEmpty)
+        XCTAssertEqual(p.audioSectionOrder.count, p.audioTracks.count)
     }
 }

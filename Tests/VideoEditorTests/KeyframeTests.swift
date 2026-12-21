@@ -214,7 +214,7 @@ final class KeyframeTests: XCTestCase {
     // MARK: 复制 / 粘贴 / 删除
 
     func testCopyPasteDeleteKeyframesOnProject() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         var c = clip(start: 0, end: 20)
         c.toggleKeyframe(.offsetX, atTimeline: 2)
         c.applyAnimatedEdit(atTimeline: 4) { $0.offsetX = 0.5; $0.angle = 30 }
@@ -283,7 +283,7 @@ final class KeyframeTests: XCTestCase {
     }
 
     func testProjectOpsWorkOnImageClips() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let c = image(start: 0, end: 10)
         p.imageTracks[0].clips = [c]
         p.currentTime = 2
@@ -353,7 +353,7 @@ final class KeyframeTests: XCTestCase {
 
     /// 文字缩放按比例显示：第一次缩放时定下 100% 的字号，存得进读得回
     func testTextScaleRefPinnedAndCodable() throws {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         var t = TextClip(text: "x", startTime: 0, endTime: 10)
         t.fontSize = 40
         p.textTracks = [Track(clips: [t])]
@@ -447,7 +447,7 @@ final class KeyframeTests: XCTestCase {
 
     /// 分组标题菱形：没打全就把缺的补上，全都有再点一下就全删；片段没有的属性跳过
     func testGroupKeyframeToggle() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         var s = ShapeClip(type: .rectangle, startTime: 0, endTime: 10)
         s.toggleKeyframe(.fillColor, atTimeline: 2)          // 先单独打了一项
         p.shapeTracks = [Track(clips: [s])]
@@ -572,7 +572,7 @@ final class KeyframeTests: XCTestCase {
     }
 
     func testTextLeftTrimViaUpdateTextTimeKeepsKeyframes() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         var t = TextClip(text: "x", startTime: 0, endTime: 10)
         t.toggleKeyframe(.opacity, atTimeline: 2)
         t.applyAnimatedEdit(atTimeline: 8) { $0.opacity = 0 }

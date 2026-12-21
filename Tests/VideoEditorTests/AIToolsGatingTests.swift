@@ -17,7 +17,7 @@ final class AIToolsGatingTests: XCTestCase {
 
     /// 六种类型各放一个片段，返回它们的 id
     private func makeProject() -> (ProjectState, [String: UUID]) {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let v = VideoClip(assetID: UUID(), name: "v", startTime: 0, endTime: 5)
         let a = AudioClip(assetID: UUID(), name: "a", startTime: 0, endTime: 5)
         let i = ImageClip(assetID: UUID(), name: "i", startTime: 0, endTime: 5)
@@ -100,7 +100,7 @@ final class AIToolsGatingTests: XCTestCase {
 
     // TC-AT-001: 空文本的字幕不算数 —— 转语音没内容可念
     func testAT001_EmptySubtitleDoesNotEnableTTS() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let blank = SubtitleClip(text: "   ", startTime: 0, endTime: 2)
         p.subtitleTracks[0].clips = [blank]
         p.selectedSubtitleClipID = blank.id
@@ -110,7 +110,7 @@ final class AIToolsGatingTests: XCTestCase {
 
     // TC-AT-001: 跨轨多选字幕都算进来（转语音不像翻译那样只认单条源轨）
     func testAT001_MultiTrackSubtitleSelectionCounts() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let s1 = SubtitleClip(text: "第一条", startTime: 0, endTime: 2)
         let s2 = SubtitleClip(text: "第二条", startTime: 3, endTime: 5)
         p.subtitleTracks[0].clips = [s1]

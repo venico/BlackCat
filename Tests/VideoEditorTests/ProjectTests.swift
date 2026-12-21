@@ -14,12 +14,13 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-001: 新建项目 — 正常流程
     func testPM001_CreateNewProject() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm001_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         p.createNewProject(name: "TestProject", directory: dir)
+        p.withLegacyEmptyTracks()
         XCTAssertEqual(p.projectName, "TestProject")
         XCTAssertFalse(p.showWelcome, "创建项目后应关闭欢迎界面")
         XCTAssertNotNil(p.projectFileURL)
@@ -30,7 +31,7 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-002: 新建项目 — 项目名为空时不可提交
     func testPM002_CreateProjectEmptyName() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory
         // createNewProject requires non-empty name; WelcomeView guards this
         // Verify that the guard in createNewProject() prevents empty name
@@ -42,24 +43,26 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-003: 新建项目 — 自定义保存目录
     func testPM003_CreateProjectCustomDir() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let customDir = FileManager.default.temporaryDirectory.appendingPathComponent("custom_\(UUID())")
         try? FileManager.default.createDirectory(at: customDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: customDir) }
 
         p.createNewProject(name: "CustomDirProject", directory: customDir)
+        p.withLegacyEmptyTracks()
         XCTAssertTrue(p.projectFileURL!.path.contains(customDir.path))
     }
 
     // TC-PM-004: 打开已有项目
     func testPM004_OpenExistingProject() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm004_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         // 先创建一个项目
         p.createNewProject(name: "OpenMe", directory: dir)
+        p.withLegacyEmptyTracks()
         let fileURL = p.projectFileURL!
 
         // 添加一些数据
@@ -67,7 +70,7 @@ final class ProjectManagementTests: XCTestCase {
         p.saveProject(silent: true)
 
         // 新建 ProjectState 并打开
-        let p2 = ProjectState()
+        let p2 = ProjectState().withLegacyEmptyTracks()
         p2.openProject(url: fileURL)
         XCTAssertEqual(p2.projectName, "OpenMe")
         XCTAssertFalse(p2.showWelcome)
@@ -76,7 +79,7 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-005: 打开不存在的项目文件
     func testPM005_OpenNonExistentProject() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let fakeURL = FileManager.default.temporaryDirectory.appendingPathComponent("nonexistent_\(UUID()).bcj")
         // Should not crash, should show alert (we can't test alert UI, but verify state doesn't change)
         let prevName = p.projectName
@@ -86,12 +89,13 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-006: 项目自动保存
     func testPM006_AutoSaveScheduled() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm006_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         p.createNewProject(name: "AutoSave", directory: dir)
+        p.withLegacyEmptyTracks()
         p.isSaved = false
         p.scheduleAutoSave()
         // autoSave timer is scheduled — we verify the method exists and doesn't crash
@@ -100,12 +104,13 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-007: 手动保存 — Cmd+S
     func testPM007_ManualSave() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm007_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         p.createNewProject(name: "ManualSave", directory: dir)
+        p.withLegacyEmptyTracks()
         p.isSaved = false
         p.saveProject()
         XCTAssertTrue(p.isSaved)
@@ -113,12 +118,13 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-008: 保存气泡 — 连续多次保存
     func testPM008_SaveToasts() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm008_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         p.createNewProject(name: "ToastTest", directory: dir)
+        p.withLegacyEmptyTracks()
         // 保存提示已并入右下角统一卡片（successToasts），saveToasts 不再有写入方
         p.saveProject()
         XCTAssertEqual(p.successToasts.count, 1, "手动保存应产生toast")
@@ -142,12 +148,13 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-012: 数据序列化完整性 — 保存后重开 ID 一致
     func testPM012_SerializationIntegrity() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm012_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         p.createNewProject(name: "SerializeTest", directory: dir)
+        p.withLegacyEmptyTracks()
 
         // 添加各种片段
         let vid = VideoClip(assetID: UUID(), name: "v1", startTime: 0, endTime: 10, videoWidth: 1920, videoHeight: 1080)
@@ -170,7 +177,7 @@ final class ProjectManagementTests: XCTestCase {
         p.saveProject(silent: true)
 
         // 重新打开
-        let p2 = ProjectState()
+        let p2 = ProjectState().withLegacyEmptyTracks()
         p2.openProject(url: p.projectFileURL!)
         XCTAssertEqual(p2.videoTracks[0].clips[0].id, vidID, "视频片段 ID 应一致")
         XCTAssertEqual(p2.audioTracks[0].clips[0].id, audID, "音频片段 ID 应一致")
@@ -180,12 +187,13 @@ final class ProjectManagementTests: XCTestCase {
 
     // TC-PM-013: 自动保存标题栏状态显示
     func testPM013_SavedStatus() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test_pm013_\(UUID())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         p.createNewProject(name: "Status", directory: dir)
+        p.withLegacyEmptyTracks()
         XCTAssertTrue(p.isSaved)
         p.pushUndo()
         XCTAssertFalse(p.isSaved, "编辑后 isSaved 应为 false")
@@ -237,7 +245,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-004: 导入重复文件 (Toast)
     func testML004_DuplicateImportShowsToast() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let url = URL(fileURLWithPath: "/tmp/test_duplicate.mp4")
         let asset = MediaAsset(url: url, name: "test_duplicate.mp4", type: .video)
         p.mediaAssets.append(asset)
@@ -253,7 +261,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-007: 双击素材添加到时间轴
     func testML007_AddToTimeline() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let url = URL(fileURLWithPath: "/tmp/test.mp4")
         let asset = MediaAsset(url: url, name: "test.mp4", type: .video, duration: 10)
         p.mediaAssets.append(asset)
@@ -280,7 +288,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-009: 右键菜单 — 移除素材（级联删除）
     func testML009_RemoveAssetCascade() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let assetID = UUID()
         p.mediaAssets.append(MediaAsset(id: assetID, url: URL(fileURLWithPath: "/tmp/a.mp4"), name: "a.mp4", type: .video))
         p.videoTracks[0].clips.append(VideoClip(assetID: assetID, name: "a", startTime: 0, endTime: 5))
@@ -294,7 +302,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-010: 刷新素材库
     func testML010_RefreshMediaLibrary() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         // Should not crash on empty library
         p.refreshMediaLibrary()
         XCTAssertTrue(true, "刷新空素材库不应崩溃")
@@ -302,7 +310,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-013: 转码取消
     func testML013_CancelTranscoding() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.isTranscoding = true
         p.transcodingFileName = "test.mkv"
         p.cancelTranscoding()
@@ -312,7 +320,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-014: 三层去重 (importFile -> importFileDirectly -> dedup)
     func testML014_ThreeLayerDedup() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let url = URL(fileURLWithPath: "/tmp/dedup_test.mp4")
         let asset = MediaAsset(url: url, name: "dedup_test.mp4", type: .video)
         p.mediaAssets.append(asset)
@@ -323,7 +331,7 @@ final class MediaLibraryTests: XCTestCase {
 
     // TC-ML-019/020: 清空素材库 / 取消不执行
     func testML019_ClearMediaLibrary() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         p.mediaAssets.append(MediaAsset(id: aid, url: URL(fileURLWithPath: "/tmp/x.mp4"), name: "x", type: .video))
         p.videoTracks[0].clips.append(VideoClip(assetID: aid, startTime: 0, endTime: 5))
@@ -346,7 +354,7 @@ final class TimelineEditorTests: XCTestCase {
     }
 
     private func makeProject() -> ProjectState {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.showWelcome = false
         // 只有 videoTracks 默认带一条，音频/字幕/图片都是空数组。
         // 下面的用例普遍直接用 [0]，在这里统一补齐，省得每个用例各写一遍
@@ -608,7 +616,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-001/002: 选中显示属性 + 修改音量
     func testIN001_002_SelectAndModifyVolume() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "v", startTime: 0, endTime: 5, volume: 0.5)
         p.videoTracks[0].clips = [clip]
@@ -623,7 +631,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-003: 修改字幕文字
     func testIN003_ModifySubtitleText() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         // subtitleTracks 默认为空，得先建一条轨道再放片段
         p.subtitleTracks.append(Track(label: "字幕"))
         let sub = SubtitleClip(text: "原始", startTime: 0, endTime: 3)
@@ -647,7 +655,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-007: 未选中时显示空状态
     func testIN007_NoSelection() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         XCTAssertNil(p.selectedVideoClipID)
         XCTAssertNil(p.selectedAudioClipID)
         XCTAssertNil(p.selectedSubtitleClipID)
@@ -656,7 +664,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-008: 图片位置调整
     func testIN008_ImagePosition() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = ImageClip(assetID: aid, name: "img", startTime: 0, endTime: 5)
         p.imageTracks[0].clips = [clip]   // v5.0.0 起默认已有一条空图片轨
@@ -668,7 +676,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-009: 视频裁剪
     func testIN009_VideoCrop() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "v", startTime: 0, endTime: 5,
                              videoWidth: 1920, videoHeight: 1080)
@@ -685,7 +693,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-011: 音频淡入淡出
     func testIN011_AudioFade() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         // audioTracks 默认为空，得先建一条轨道再放片段
         p.audioTracks.append(Track(label: "音频"))
         let aid = UUID()
@@ -722,7 +730,7 @@ final class InspectorTests: XCTestCase {
 
     // TC-IN-014: 视频缩放锁定宽高比
     func testIN014_LockAspect() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "v", startTime: 0, endTime: 5)
         p.videoTracks[0].clips = [clip]
@@ -744,7 +752,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-001: 撤销片段移动
     func testUR001_UndoMove() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "m", startTime: 0, endTime: 5)
         p.videoTracks[0].clips = [clip]
@@ -759,7 +767,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-002: 撤销片段删除
     func testUR002_UndoDelete() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "d", startTime: 0, endTime: 5)
         p.videoTracks[0].clips = [clip]
@@ -774,7 +782,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-003: 重做
     func testUR003_Redo() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "r", startTime: 0, endTime: 5)
         p.videoTracks[0].clips = [clip]
@@ -790,7 +798,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-004: 撤销字幕编辑（节流）
     func testUR004_UndoThrottled() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         // subtitleTracks 默认为空，得先建一条轨道
         p.subtitleTracks.append(Track(label: "字幕"))
         let sub = SubtitleClip(text: "orig", startTime: 0, endTime: 3)
@@ -810,7 +818,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-005: 撤销栈上限 30
     func testUR005_UndoStackLimit() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         for _ in 0..<60 {
             p.pushUndo()
         }
@@ -821,7 +829,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-006: 撤销添加素材到时间轴
     func testUR006_UndoAddToTimeline() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let asset = MediaAsset(url: URL(fileURLWithPath: "/tmp/v.mp4"), name: "v.mp4", type: .video, duration: 5)
         p.mediaAssets.append(asset)
         p.addToTimeline(asset) // pushUndo is called at start
@@ -830,7 +838,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-007: 撤销 Trim
     func testUR007_UndoTrim() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "t", startTime: 0, endTime: 10)
         p.videoTracks[0].clips = [clip]
@@ -844,7 +852,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-008: 撤销轨道删除
     func testUR008_UndoTrackDelete() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.videoTracks.append(Track(label: "视频2"))
         p.videoTracks[1].clips.append(VideoClip(assetID: UUID(), startTime: 0, endTime: 5))
 
@@ -858,7 +866,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-009: 撤销属性修改
     func testUR009_UndoPropertyChange() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let clip = VideoClip(assetID: aid, name: "p", startTime: 0, endTime: 5, volume: 1.0)
         p.videoTracks[0].clips = [clip]
@@ -870,7 +878,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-010: 撤销静音/显示切换
     func testUR010_UndoMuteToggle() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         XCTAssertFalse(p.videoTracks[0].isMuted)
         p.pushUndo()
         p.videoTracks[0].isMuted = true
@@ -880,7 +888,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-011: 撤销 relinkAsset
     func testUR011_UndoRelink() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         let oldURL = URL(fileURLWithPath: "/tmp/old.mp4")
         let newURL = URL(fileURLWithPath: "/tmp/new.mp4")
@@ -898,7 +906,7 @@ final class UndoRedoTests: XCTestCase {
 
     // TC-UR-012: 撤销清空素材库
     func testUR012_UndoClearLibrary() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         p.mediaAssets.append(MediaAsset(id: aid, url: URL(fileURLWithPath: "/tmp/x.mp4"), name: "x", type: .video))
         p.videoTracks[0].clips.append(VideoClip(assetID: aid, startTime: 0, endTime: 5))
@@ -924,7 +932,7 @@ final class SubtitleSystemTests: XCTestCase {
 
     // TC-ST-001: SRT 解析
     func testST001_ParseSRT() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let content = """
         1
         00:00:01,000 --> 00:00:03,500
@@ -948,7 +956,7 @@ final class SubtitleSystemTests: XCTestCase {
 
     // TC-ST-002: ASS 解析
     func testST002_ParseASS() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let content = """
         [Events]
         Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -967,7 +975,7 @@ final class SubtitleSystemTests: XCTestCase {
 
     // TC-ST-003: VTT 解析
     func testST003_ParseVTT() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let content = """
         WEBVTT
 
@@ -1025,7 +1033,7 @@ final class TranslationTests: XCTestCase {
 
     // TC-TR-001: 选择目标语言
     func testTR001_SelectTargetLang() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         XCTAssertEqual(p.translationTargetLang, "中文（简体）")
         p.translationTargetLang = "English"
         XCTAssertEqual(p.translationTargetLang, "English")
@@ -1033,7 +1041,7 @@ final class TranslationTests: XCTestCase {
 
     // TC-TR-008: 翻译 — 无字幕时不可用
     func testTR008_NoSubtitleDisabled() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         // No subtitle selected
         XCTAssertNil(p.selectedSubtitleClip, "无选中字幕时翻译当前字幕应不可用")
         // 新项目没有任何字幕片段（字幕轨道本身默认就不存在，所以不按下标取）
@@ -1053,7 +1061,7 @@ final class ToolbarTests: XCTestCase {
 
     // TC-TB-001/002: 轨道可见性切换
     func testTB001_002_TrackToggle() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         XCTAssertTrue(p.showImageTracks)
         p.showImageTracks = false
         XCTAssertFalse(p.showImageTracks)
@@ -1065,7 +1073,7 @@ final class ToolbarTests: XCTestCase {
 
     // TC-TB-003: 吸附开关
     func testTB003_SnapToggle() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         XCTAssertTrue(p.snapEnabled, "默认启用吸附")
         p.snapEnabled = false
         XCTAssertFalse(p.snapEnabled)
@@ -1073,7 +1081,7 @@ final class ToolbarTests: XCTestCase {
 
     // TC-TB-004/005: 缩放控件
     func testTB004_005_ZoomControls() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let initialPPS = p.pixelsPerSecond
         p.pixelsPerSecond = initialPPS * 1.5
         XCTAssertEqual(p.pixelsPerSecond, initialPPS * 1.5, accuracy: 0.1)
@@ -1081,7 +1089,7 @@ final class ToolbarTests: XCTestCase {
 
     // TC-TB-006: 撤销/重做按钮状态
     func testTB006_UndoRedoState() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         XCTAssertEqual(p.undoCount, 0, "初始无撤销")
         XCTAssertEqual(p.redoCount, 0, "初始无重做")
         p.pushUndo()
@@ -1090,7 +1098,7 @@ final class ToolbarTests: XCTestCase {
 
     // TC-TB-007/008/009: 缩放至适合
     func testTB007_008_009_ZoomToFit() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.timelineVisibleWidth = 800
         let aid = UUID()
         p.videoTracks[0].clips = [VideoClip(assetID: aid, startTime: 0, endTime: 30)]
@@ -1148,7 +1156,7 @@ final class LayoutTests: XCTestCase {
 
     // TC-LI-004: 预览区/时间轴比例 (contentEndTime)
     func testLI004_ContentEndTime() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         p.videoTracks[0].clips = [VideoClip(assetID: aid, startTime: 0, endTime: 20)]
         XCTAssertEqual(p.contentEndTime, 20, accuracy: 0.01)
@@ -1197,7 +1205,7 @@ final class PlayerModelTests: XCTestCase {
 
     // TC-PV-003: 播放头超出范围
     func testPV003_LastVideoEndTime() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let aid = UUID()
         p.videoTracks[0].clips = [VideoClip(assetID: aid, startTime: 0, endTime: 15)]
         // After rebuild, lastVideoEndTime should match
@@ -1208,7 +1216,7 @@ final class PlayerModelTests: XCTestCase {
 
     // TC-PV-005: 预览分辨率
     func testPV005_PreviewResolution() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         // v4.2.0 起分辨率标签只标短边，实际尺寸由「分辨率 × 画面比例」算出
         XCTAssertEqual(p.previewResolution, "1080p")
         let size = p.previewRenderSize
@@ -1268,7 +1276,7 @@ final class TransformTests: XCTestCase {
         try body.write(to: fileA)
         try body.write(to: fileB)
 
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.importFile(fileA)
         XCTAssertEqual(p.mediaAssets.count, 1)
         let originalID = p.mediaAssets[0].id

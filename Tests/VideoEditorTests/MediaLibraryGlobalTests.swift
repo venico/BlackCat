@@ -19,8 +19,8 @@ final class MediaLibraryGlobalTests: XCTestCase {
 
     // 两个 ProjectState 看到同一份素材库
     func testTwoProjectsShareOneLibrary() {
-        let a = ProjectState()
-        let b = ProjectState()
+        let a = ProjectState().withLegacyEmptyTracks()
+        let b = ProjectState().withLegacyEmptyTracks()
         a.mediaAssets.append(asset("/tmp/shared.mp4"))
         XCTAssertEqual(b.mediaAssets.count, 1, "另一个项目应立刻看到同一条素材")
         XCTAssertEqual(a.mediaAssets.first?.id, b.mediaAssets.first?.id)
@@ -51,7 +51,7 @@ final class MediaLibraryGlobalTests: XCTestCase {
 
     // 重映射要覆盖所有片段类型
     func testRemapCoversAllClipTypes() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let oldID = UUID(), newID = UUID()
         p.videoTracks[0].clips = [VideoClip(assetID: oldID, name: "v", startTime: 0, endTime: 5)]
         p.audioTracks[0].clips = [AudioClip(assetID: oldID, name: "a", startTime: 0, endTime: 5)]
@@ -66,7 +66,7 @@ final class MediaLibraryGlobalTests: XCTestCase {
 
     // 复合片段内部的片段也要重映射，漏了会静默丢内容
     func testRemapCoversCompoundInternals() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let oldID = UUID(), newID = UUID()
         var compound = CompoundClip(startTime: 0, endTime: 5)
         var vt = Track<VideoClip>()
@@ -89,8 +89,9 @@ final class MediaLibraryGlobalTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.createNewProject(name: "NoAssets", directory: dir)
+        p.withLegacyEmptyTracks()
         p.mediaAssets.append(asset("/tmp/in_library.mp4"))
         p.saveProject(silent: true)
 
@@ -108,15 +109,16 @@ final class MediaLibraryGlobalTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.createNewProject(name: "Roundtrip", directory: dir)
+        p.withLegacyEmptyTracks()
         let a = asset("/tmp/rt.mp4")
         p.mediaAssets.append(a)
         p.videoTracks[0].clips = [VideoClip(assetID: a.id, name: "rt", startTime: 0, endTime: 5)]
         p.saveProject(silent: true)
         let url = try XCTUnwrap(p.projectFileURL)
 
-        let reopened = ProjectState()
+        let reopened = ProjectState().withLegacyEmptyTracks()
         reopened.openProject(url: url)
 
         let clipAssetID = try XCTUnwrap(reopened.videoTracks.first?.clips.first?.assetID)
@@ -131,8 +133,9 @@ final class MediaLibraryGlobalTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.createNewProject(name: "Missing", directory: dir)
+        p.withLegacyEmptyTracks()
         let a = asset("/tmp/gone.mp4")
         p.mediaAssets.append(a)
         p.videoTracks[0].clips = [VideoClip(assetID: a.id, name: "gone", startTime: 0, endTime: 5)]
@@ -141,7 +144,7 @@ final class MediaLibraryGlobalTests: XCTestCase {
 
         MediaLibrary.shared.resetForTesting()   // 模拟换台机器 / 全局库被清
 
-        let reopened = ProjectState()
+        let reopened = ProjectState().withLegacyEmptyTracks()
         reopened.openProject(url: url)
         XCTAssertTrue(reopened.mediaAssets.isEmpty, "全局库是空的")
         XCTAssertEqual(reopened.videoTracks.first?.clips.count, 1, "片段本身还在，只是源找不到")
@@ -156,8 +159,9 @@ final class MediaLibraryGlobalTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
 
         // 项目 A：存一条自己的素材
-        let a = ProjectState()
+        let a = ProjectState().withLegacyEmptyTracks()
         a.createNewProject(name: "ProjA", directory: dir)
+        a.withLegacyEmptyTracks()
         a.mediaAssets.append(asset("/tmp/from_a.mp4"))
         a.saveProject(silent: true)
         let aURL = try XCTUnwrap(a.projectFileURL)
@@ -165,7 +169,7 @@ final class MediaLibraryGlobalTests: XCTestCase {
         // 另一条素材是别的项目留在全局库里的
         MediaLibrary.shared.assets.append(asset("/tmp/from_elsewhere.mp4"))
 
-        let b = ProjectState()
+        let b = ProjectState().withLegacyEmptyTracks()
         b.openProject(url: aURL)
 
         let paths = Set(b.mediaAssets.map(\.url.path))

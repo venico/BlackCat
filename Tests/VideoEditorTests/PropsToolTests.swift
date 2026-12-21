@@ -7,7 +7,7 @@ import XCTest
 final class PropsToolTests: XCTestCase {
 
     private func project() -> (ProjectState, TextClip, ShapeClip) {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         let t = TextClip(text: "你好", startTime: 0, endTime: 3)
         let s = ShapeClip(type: .rectangle, startTime: 0, endTime: 3)
         p.textTracks[0].clips = [t]

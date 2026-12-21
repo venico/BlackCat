@@ -1,4 +1,4 @@
-// 模块：时间轴默认六条空轨（v5.0.0）
+// 模块：时间轴默认空轨（v5.0.0 六条；v7.1.0 起只留视频 + 字幕两条）
 //
 // v5.0.0 起 videoTracks / audioTracks / imageTracks / subtitleTracks /
 // textTracks / shapeTracks 初始各有一条空轨，顺序表靠 seedDefaultTrackOrder() 补。
@@ -21,22 +21,22 @@ final class DefaultEmptyTracksTests: XCTestCase {
         return dir
     }
 
-    // TC-TL-044: 新项目六种类型各一条空轨，且都排进了顺序表
-    func testTL044_DefaultSixEmptyTracks() {
+    // TC-TL-044: 新项目默认只有一条视频轨、一条字幕轨（v7.1.0 起），且都排进了顺序表
+    func testTL044_DefaultVideoAndSubtitleTracks() {
         let p = ProjectState()
         XCTAssertEqual(p.videoTracks.count, 1, "默认一条视频轨")
-        XCTAssertEqual(p.audioTracks.count, 1, "默认一条音频轨")
-        XCTAssertEqual(p.imageTracks.count, 1, "默认一条图片轨")
         XCTAssertEqual(p.subtitleTracks.count, 1, "默认一条字幕轨")
-        XCTAssertEqual(p.textTracks.count, 1, "默认一条文字轨")
-        XCTAssertEqual(p.shapeTracks.count, 1, "默认一条图形轨")
+        XCTAssertEqual(p.audioTracks.count, 0, "音频轨加素材时才建")
+        XCTAssertEqual(p.imageTracks.count, 0, "图片轨加素材时才建")
+        XCTAssertEqual(p.textTracks.count, 0, "文字轨加素材时才建")
+        XCTAssertEqual(p.shapeTracks.count, 0, "图形轨加素材时才建")
         XCTAssertTrue(p.videoTracks.allSatisfy { $0.clips.isEmpty }, "默认轨应为空")
         XCTAssertNotNil(p.subtitleTracks[0].subtitleStyle, "默认字幕轨要带样式")
 
         // 顺序表不排就没有稳定位置，时间轴按顺序表渲染 = 轨道不显示
         XCTAssertEqual(p.videoSectionOrder.count, 1, "视频顺序表应含默认轨")
-        XCTAssertEqual(p.audioSectionOrder.count, 1, "音频顺序表应含默认轨")
-        XCTAssertEqual(p.overlayTrackOrder.count, 4, "overlay 顺序表应含图片/字幕/文字/图形四条")
+        XCTAssertEqual(p.audioSectionOrder.count, 0, "没有音频轨")
+        XCTAssertEqual(p.overlayTrackOrder.count, 1, "overlay 顺序表只有字幕一条")
         XCTAssertEqual(p.videoSectionOrder.first?.trackID, p.videoTracks[0].id)
     }
 
@@ -51,7 +51,7 @@ final class DefaultEmptyTracksTests: XCTestCase {
         XCTAssertEqual(p.videoTracks[0].id, firstTrackID, "应落在原来那条空轨上")
     }
 
-    // TC-TL-046: 新建项目同样是六条空轨 + 顺序表齐全
+    // TC-TL-046: 新建项目同样只有视频 + 字幕两条空轨，顺序表齐全
     func testTL046_CreateNewProjectSeedsOrder() {
         let dir = tempDir("tl022")
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -61,8 +61,8 @@ final class DefaultEmptyTracksTests: XCTestCase {
 
         XCTAssertEqual(p.videoTracks.count, 1)
         XCTAssertEqual(p.videoSectionOrder.count, 1, "新建项目要重新 seed 视频顺序表")
-        XCTAssertEqual(p.audioSectionOrder.count, 1, "新建项目要重新 seed 音频顺序表")
-        XCTAssertEqual(p.overlayTrackOrder.count, 4, "新建项目要重新 seed overlay 顺序表")
+        XCTAssertEqual(p.audioSectionOrder.count, 0, "新建项目没有音频轨")
+        XCTAssertEqual(p.overlayTrackOrder.count, 1, "新建项目 overlay 顺序表只有字幕")
     }
 
     // TC-TL-047: 打开旧项目（文件里没有顺序表字段）后，轨道数不受默认空轨影响，
@@ -74,6 +74,7 @@ final class DefaultEmptyTracksTests: XCTestCase {
         // 先用当前版本存一份，再把顺序表字段删掉，模拟 v4.5.5 之前的 .bcj
         let p = ProjectState()
         p.createNewProject(name: "LegacyOpen", directory: dir)
+        p.withLegacyEmptyTracks()
         p.videoTracks[0].clips.append(VideoClip(assetID: UUID(), name: "v", startTime: 0, endTime: 10))
         p.audioTracks[0].clips.append(AudioClip(assetID: UUID(), name: "a", startTime: 0, endTime: 8))
         p.subtitleTracks[0].clips.append(SubtitleClip(text: "hi", startTime: 1, endTime: 3))
@@ -107,7 +108,7 @@ final class DefaultEmptyTracksTests: XCTestCase {
     // TC-TL-048: 含空轨时导出侧不受影响 —— 时长只由有内容的片段决定，
     //            导出用的图层清单跟预览一致（成片本身要人工验一次）
     func testTL048_EmptyTracksDoNotAffectExport() {
-        let p = ProjectState()
+        let p = ProjectState().withLegacyEmptyTracks()
         p.videoTracks[0].clips.append(VideoClip(assetID: UUID(), name: "v", startTime: 0, endTime: 12))
 
         // 五条空轨在场时，时长仍只看有内容的片段
