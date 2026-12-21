@@ -2300,9 +2300,14 @@ final class AIVideoService: ObservableObject {
                     reqContent.append(["type": "image_url", "image_url": ["url": b64], "role": "reference_image"])
                 }
             }
+            // 官方文档：参考视频只收公网网址 / 素材 ID，不收 Base64（发过去会报
+            // reference_video must be provided as a web url）。
+            // 24 小时内 AI 生成的视频有原始网址，直接发；别的发不了，先拦住给中文提示
             for vidURL in referenceVideos {
-                if let b64 = fileToBase64DataURI(vidURL, mime: "video/mp4") {
-                    reqContent.append(["type": "video_url", "video_url": ["url": b64], "role": "reference_video"])
+                if let remote = await seedanceRemoteURL(for: vidURL, apiKey: apiKey) {
+                    reqContent.append(["type": "video_url", "video_url": ["url": remote], "role": "reference_video"])
+                } else {
+                    throw AIError.apiError("参考视频「\(vidURL.lastPathComponent)」发不了：Seedance 只接受网址形式的参考视频，本地视频不行。只有 24 小时内 AI 生成、没再剪辑过的视频能直接当参考。可以改用这段视频的截图当参考图或首帧。")
                 }
             }
             for audURL in referenceAudios {
@@ -2337,6 +2342,32 @@ final class AIVideoService: ObservableObject {
             throw AIError.apiError("无法解析任务 ID")
         }
         return taskId
+    }
+
+    /// 参考视频的公网网址：先查下载时记下的；没记过（这版之前生成的）且文件名还是
+    /// 原样的 `seedance_<任务ID>.mp4`，就去方舟按任务 ID 再要一次（24 小时内还给）
+    private func seedanceRemoteURL(for local: URL, apiKey: String) async -> String? {
+        if let u = RemoteMediaURLStore.shared.validRemoteURL(for: local) { return u }
+        let name = local.deletingPathExtension().lastPathComponent
+        guard name.hasPrefix("seedance_") else { return nil }
+        let taskId = String(name.dropFirst("seedance_".count))
+        guard !taskId.isEmpty, !taskId.contains("_"),
+              let url = URL(string: "https://ark.cn-beijing.volces.com/api/v3/contents/generations/tasks/\(taskId)") else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["status"] as? String == "succeeded",
+              let content = json["content"] as? [String: Any],
+              let videoURL = content["video_url"] as? String else { return nil }
+        // 网址过期的话文件拿不到，先探一下，免得发过去再报一次英文错
+        // 签名网址只认 GET，用 Range 只取 1 字节
+        guard let probeURL = URL(string: videoURL) else { return nil }
+        var probe = URLRequest(url: probeURL)
+        probe.setValue("bytes=0-0", forHTTPHeaderField: "Range")
+        guard let (_, resp) = try? await URLSession.shared.data(for: probe),
+              let code = (resp as? HTTPURLResponse)?.statusCode, code == 200 || code == 206 else { return nil }
+        return videoURL
     }
 
     private func pollSeedanceTask(apiKey: String, taskId: String) async throws -> String {
@@ -4129,6 +4160,8 @@ final class AIVideoService: ObservableObject {
             try FileManager.default.removeItem(at: destURL)
         }
         try FileManager.default.moveItem(at: tempURL, to: destURL)
+        // 原始网址记下来：Seedance 参考视频只收网址，之后拿这个文件当参考时直接发它
+        RemoteMediaURLStore.shared.record(localURL: destURL, remoteURL: urlString)
 
         return destURL
     }

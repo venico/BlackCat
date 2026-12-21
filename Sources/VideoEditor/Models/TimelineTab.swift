@@ -15,14 +15,15 @@ struct TimelineTab: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String = "时间线"
 
-    // 六种类型各留一条空轨。空标签页就能看到完整的轨道结构，
-    // 第一个素材直接落在对应的空轨上，不用先凭空多出一条轨道来
+    // 新建时间线默认只留一条视频轨、一条字幕轨（用户定）。
+    // 音频 / 图片 / 文字 / 图形轨在加第一个素材时自动建（各自的添加入口都会
+    // 找不到空轨就 append 一条），不用预先摆空轨
     var videoTracks: [Track<VideoClip>]       = [Track(label: "视频")]
-    var audioTracks: [Track<AudioClip>]       = [Track(label: "音频")]
-    var imageTracks: [Track<ImageClip>]       = [Track(label: "图片")]
+    var audioTracks: [Track<AudioClip>]       = []
+    var imageTracks: [Track<ImageClip>]       = []
     var subtitleTracks: [Track<SubtitleClip>] = [ProjectState.makeEmptySubtitleTrack()]
-    var textTracks: [Track<TextClip>]         = [Track(label: "文字")]
-    var shapeTracks: [Track<ShapeClip>]       = [Track(label: "图形")]
+    var textTracks: [Track<TextClip>]         = []
+    var shapeTracks: [Track<ShapeClip>]       = []
     /// 滤镜轨道。多条 = 叠加，从下往上依次套
     var filterTracks: [Track<FilterClip>]     = []
     var adjustTracks: [Track<AdjustClip>]     = []

@@ -547,7 +547,8 @@ struct AdjustSliders: View {
 enum InspectorLayout {
     static let minWidth: CGFloat = 260
     static let maxWidth: CGFloat = 450
-    static let defaultWidth: CGFloat = 300
+    /// 打开软件默认就是最窄（用户定），省下的宽度给素材库多排一列
+    static let defaultWidth: CGFloat = minWidth
 }
 
 // MARK: - 关键帧导航 `< ◇ >`

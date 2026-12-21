@@ -191,8 +191,10 @@ struct MediaLibraryView: View {
         // 音频页左边多了一列导航，宫格能用的宽度得扣掉它 ——
         // 不扣的话列数按整宽算，格子撑出去，整块往两边溢，导航被挤到图标栏上
         // 还要扣掉导航和内容之间多出来的那点间距（contentGap 比原来的 3 宽）
+        // 格子 84：素材栏收到最窄（200）时也能排两列（用户要打开 app 就看到两列文件夹）
         sidebarGridColumns(sidebarWidth: sidebarWidth
                                - (isAudioTab ? AudioLibraryNav.totalWidth + AudioLibraryNav.contentGap - 3 : 0),
+                           cell: 84,
                            minGap: 4)
     }
 
@@ -717,7 +719,7 @@ struct MediaLibraryView: View {
         }
         // **跟素材卡片同一圈留白**：留白一样、里面的 4:3 图形就一样大，
         // 底色框（hover / 选中 / 拖拽落点）自然也就一样高一样宽
-        .padding(16)
+        .padding(8)
     }
 
     /// 列表：一行。图标颜色跟宫格同一套 —— 没设过就是那身默认灰
@@ -1467,9 +1469,9 @@ private struct AssetRow: View {
                    alignment: (asset.type == .audio || asset.type == .subtitle) ? .center : .leading)
             .padding(.top, 5)
         }
-        // 四周 16pt 的留白。图和名字都收在这圈里，左边缘自然对齐 ——
+        // 四周 8pt 的留白（格子缩到 84 后从 16 收到 8）。图和名字都收在这圈里，左边缘自然对齐 ——
         // 缩放的办法做不到：scaleEffect 是绕中心缩的，图会往里飘、跟名字错开
-        .padding(16)
+        .padding(8)
     }
 
     // MARK: Normal asset row — audio / subtitle
@@ -4245,15 +4247,95 @@ struct LibraryCategoryGrid: View {
         ("transition", "effAdjust", "调节", "adjust"),
     ]
 
+    /// 设置 → 通用 → 素材分类按钮：两行 / 一行
+    @AppStorage("library.categoryRows") private var rows = 2
+
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 46, maximum: 64), spacing: 2)], spacing: 4) {
-            ForEach(Self.items, id: \.cat) { item in
-                CategoryCell(name: item.name, icon: item.icon, isOn: isOn(item)) {
-                    project.mediaLibraryTab = item.tab
-                    if item.tab == "library" { project.libraryCategory = item.cat }
-                    else { project.effectCategory = item.cat }
+        if rows == 1 {
+            // 一行：露 5 个半，让人看得出后面还有；左右滑看其余的。
+            // **不用 ScrollView(.horizontal)**：这个窗口里鼠标滚轮 / 触控板在它上面滑不动，
+            // 自己记偏移，滚轮（横竖都认）和拖动都改它
+            GeometryReader { g in
+                let gap: CGFloat = 2
+                let cellW = max((g.size.width - gap * 5) / 5.5, 24)
+                let total = cellW * CGFloat(Self.items.count) + gap * CGFloat(Self.items.count - 1)
+                let maxOff = max(total - g.size.width, 0)
+                HStack(spacing: gap) {
+                    ForEach(Self.items, id: \.cat) { item in
+                        cell(item).frame(width: cellW)
+                    }
                 }
+                .offset(x: -min(stripOffset, maxOff))
+                .frame(width: g.size.width, alignment: .leading)
+                .clipped()
+                .contentShape(Rectangle())
+                .onHover { stripHovering = $0 }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 6)
+                        .onChanged { v in
+                            if stripDragOrigin == nil { stripDragOrigin = min(stripOffset, maxOff) }
+                            stripOffset = min(max((stripDragOrigin ?? 0) - v.translation.width, 0), maxOff)
+                        }
+                        .onEnded { v in
+                            // 松手按甩的速度再滑一段（惯性）：用系统预测的落点，缓出停下
+                            let origin = stripDragOrigin ?? stripOffset
+                            stripDragOrigin = nil
+                            let target = min(max(origin - v.predictedEndTranslation.width, 0), maxOff)
+                            withAnimation(.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.45)) {
+                                stripOffset = target
+                            }
+                        }
+                )
+                .onAppear { stripMaxOffset = maxOff; installStripScrollMonitor() }
+                .onChange(of: maxOff) { _, v in stripMaxOffset = v; stripOffset = min(stripOffset, v) }
+                .onDisappear { removeStripScrollMonitor() }
             }
+            .frame(height: 38)
+        } else {
+            // 两行：每行五个，铺满宽度
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 24), spacing: 2), count: 5),
+                      spacing: 4) {
+                ForEach(Self.items, id: \.cat) { item in cell(item) }
+            }
+        }
+    }
+
+    @State private var stripOffset: CGFloat = 0
+    @State private var stripMaxOffset: CGFloat = 0
+    @State private var stripDragOrigin: CGFloat?
+    @State private var stripHovering = false
+    @State private var stripMonitor: Any?
+
+    /// 鼠标停在这一排上时，滚轮横竖都拿来左右滑（普通鼠标只有竖滚轮）
+    private func installStripScrollMonitor() {
+        guard stripMonitor == nil else { return }
+        stripMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            guard stripHovering, stripMaxOffset > 0 else { return event }
+            let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+            var d = abs(dx) >= abs(dy) ? dx : dy
+            if event.hasPreciseScrollingDeltas {
+                // 触控板：系统松手后会继续发惯性滚动事件（momentumPhase），照收就是惯性
+                stripOffset = min(max(stripOffset - d, 0), stripMaxOffset)
+            } else {
+                // 普通鼠标滚轮一格一跳，没有惯性：每格多滑一段并缓出，看着是顺下去的
+                d *= 14
+                let target = min(max(stripOffset - d, 0), stripMaxOffset)
+                withAnimation(.timingCurve(0.2, 0.8, 0.3, 1, duration: 0.35)) { stripOffset = target }
+            }
+            return nil
+        }
+    }
+
+    private func removeStripScrollMonitor() {
+        if let m = stripMonitor { NSEvent.removeMonitor(m) }
+        stripMonitor = nil
+    }
+
+    private func cell(_ item: (tab: String, cat: String, name: String, icon: String)) -> some View {
+        CategoryCell(name: item.name, icon: item.icon, isOn: isOn(item)) {
+            project.mediaLibraryTab = item.tab
+            if item.tab == "library" { project.libraryCategory = item.cat }
+            else { project.effectCategory = item.cat }
         }
     }
 

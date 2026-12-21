@@ -40,6 +40,8 @@ struct SettingsView: View {
     @State private var cleanHint: String? = nil
     // 左边分成两组，「设置」和「智能体」都是**分组标题**，不是可点的条目
     private let tabs = ["通用", "视频", "图片", "音频", "字幕", "模型"]
+    /// 素材分类按钮排几行（2 = 两行，1 = 一行）
+    @AppStorage("library.categoryRows") private var libraryCategoryRows = 2
     private let agentTabs = ["通用", "Skills", "MCP"]
     private let agentIcons = ["agent", "elementLibrary", "relink"]
     /// 智能体那组在 selectedTab 里的起始下标
@@ -320,6 +322,26 @@ struct SettingsView: View {
                     Text("关闭后需手动保存（⌘S）")
                         .font(.system(size: 10))
                         .foregroundColor(Color.accent.opacity(0.8))
+                }
+            }
+
+            // 素材栏顶上「视频 / 音频 / … / 调节」那块分类按钮排几行
+            SSection(title: "素材分类按钮") {
+                HStack(spacing: 8) {
+                    ForEach([(2, "两行"), (1, "一行")], id: \.0) { opt in
+                        Button {
+                            libraryCategoryRows = opt.0
+                        } label: {
+                            Text(opt.1)
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundColor(libraryCategoryRows == opt.0 ? .black : Color.labelPrimary)
+                                .frame(width: 72, height: 28)
+                                .background(libraryCategoryRows == opt.0 ? Color.accent : Color.white.opacity(0.08))
+                                .cornerRadius(7)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Spacer()
                 }
             }
         }
