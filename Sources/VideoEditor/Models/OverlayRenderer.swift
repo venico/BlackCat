@@ -241,10 +241,12 @@ enum OverlayRenderer {
     ) -> CIImage? {
         // 找出当前时间活跃的字幕
         var activeItems: [(text: String, style: SubtitleStyle)] = []
+        var activeClips: [SubtitleClip] = []
         for (track, style) in info.tracks {
             if let clip = track.clips.first(where: { $0.startTime <= time && $0.endTime > time }) {
                 let text = style.mergeLineBreaks ? mergeBreaks(clip.text) : clip.text
                 activeItems.append((text, style))
+                activeClips.append(clip)
             }
         }
         guard !activeItems.isEmpty else { return nil }
@@ -270,7 +272,6 @@ enum OverlayRenderer {
 
         let scale = info.fontScale
         let padH: CGFloat = 10 * scale, padV: CGFloat = 3 * scale
-        let bottomPad = CGFloat(h) * CGFloat(info.bottomMargin) / 100.0
 
         struct SubLayout {
             let text: String; let style: SubtitleStyle; let ctFont: CTFont
@@ -323,7 +324,9 @@ enum OverlayRenderer {
                                      layerW: layer.width, layerH: layer.height, setter: setter))
         }
 
-        var yPos = CGFloat(h) - bottomPad
+        var yPos = CGFloat(h) - SubtitleClip.stackPad(
+            activeClips, global: info.bottomMargin, heights: layouts.map(\.layerH),
+            spacing: info.lineSpacing, canvasHeight: CGFloat(h))
         for layout in layouts.reversed() {
             yPos -= layout.layerH
             let xOrig = (CGFloat(w) - layout.layerW) / 2

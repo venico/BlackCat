@@ -348,8 +348,24 @@ private struct SubtitleInspector: View {
             ISection(title: "布局") {
                 ISlider(label: "字幕宽度",  value: $ls.widthPercent,  range: 30...100, unit: "%")
                     .onChange(of: ls.widthPercent)  { _ in writeStyle() }
-                ISlider(label: "距下边缘",  value: $project.subtitleBottomMargin,  range: 0...50,   unit: "%")
-                    .onChange(of: project.subtitleBottomMargin) { _ in project.pushUndoThrottled() }
+                ISlider(label: "距下边缘",
+                        value: Binding(get: { project.subtitleMargin(of: clip.id) },
+                                       set: { project.setSubtitleMargin($0, of: clip.id) }),
+                        range: 0...100, unit: "%")
+                HStack(spacing: 12) {
+                    Text("多字幕片段共用")
+                        .font(.system(size: 11))
+                        .foregroundColor(Color.labelSecondary)
+                        .fixedSize()
+                    Toggle("", isOn: Binding(get: { project.subtitleMarginShared },
+                                             set: { project.setSubtitleMarginShared($0) }))
+                        .inspectorSwitch(anchor: .leading)
+                        .help("打开：所有字幕片段一起移动。关闭：只调选中这一段，同时出现的双语字幕一起走")
+                    Spacer(minLength: 0)
+                    Button { project.resetSubtitleMargins() } label: { IHeaderButtonLabel(title: "重置") }
+                        .buttonStyle(.plain)
+                        .help("所有字幕回到默认的统一位置")
+                }
                 ISlider(label: "字幕间距",  value: $project.subtitleLineSpacing,   range: 0...60,   unit: "pt")
                     .onChange(of: project.subtitleLineSpacing) { _ in project.pushUndoThrottled() }
 

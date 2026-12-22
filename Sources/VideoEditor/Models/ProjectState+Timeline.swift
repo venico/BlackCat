@@ -295,6 +295,88 @@ extension ProjectState {
         }
     }
 
+    /// 跟这条字幕同时出现的字幕（含它自己），双语就是中英那一对。
+    /// 重叠要占到短的那条一半以上，别把只碰到一点边的前后句也算进来
+    private func subtitleGroup(of id: UUID) -> [SubtitleClip] {
+        let all = subtitleTracks.flatMap(\.clips)
+        guard let me = all.first(where: { $0.id == id }) else { return [] }
+        return [me] + all.filter {
+            $0.id != id && min($0.endTime, me.endTime) - max($0.startTime, me.startTime)
+                > min($0.duration, me.duration) / 2
+        }
+    }
+
+    /// 没夹过的原值。自己的排最后 = 优先
+    private func rawSubtitleMargin(of id: UUID) -> Double {
+        SubtitleClip.stackMargin(subtitleGroup(of: id).reversed(), global: subtitleBottomMargin)
+    }
+
+    /// 这条字幕现在的「距下边缘」%，给属性区显示用
+    func subtitleMargin(of id: UUID) -> Double { min(100, max(0, rawSubtitleMargin(of: id))) }
+
+    /// 调「距下边缘」。共用时所有字幕**一起移动同样的距离**，单独调过的保持高低差；
+    /// 不共用时只改这一段（同时出现的双语一起走）
+    func setSubtitleMargin(_ value: Double, of id: UUID) {
+        guard abs(value - subtitleMargin(of: id)) > 0.0001 else { return }
+        pushUndoThrottled()
+        if subtitleMarginShared {
+            let delta = value - rawSubtitleMargin(of: id)
+            subtitleBottomMargin += delta
+            updateSubtitleMargins { $0 + delta }
+        } else {
+            let ids = Set(subtitleGroup(of: id).map(\.id))
+            for t in subtitleTracks.indices {
+                for c in subtitleTracks[t].clips.indices where ids.contains(subtitleTracks[t].clips[c].id) {
+                    subtitleTracks[t].clips[c].bottomMargin = value
+                }
+            }
+        }
+        refreshOverlayComposite()
+    }
+
+    /// 开关「多字幕片段共用」。只决定之后怎么拖，**已经摆好的位置一律不动**
+    func setSubtitleMarginShared(_ on: Bool) {
+        guard on != subtitleMarginShared else { return }
+        pushUndo()
+        subtitleMarginShared = on
+        isSaved = false
+        scheduleAutoSave()
+    }
+
+    /// 重置：所有字幕回到默认的统一位置
+    func resetSubtitleMargins() {
+        pushUndo()
+        subtitleBottomMargin = Self.defaultSubtitleMargin
+        updateSubtitleMargins { _ in nil }
+        isSaved = false
+        scheduleAutoSave()
+        refreshOverlayComposite()
+    }
+
+    static let defaultSubtitleMargin: Double = 5
+
+    /// 全局值是整个项目共用的，所以别的时间线、复合片段里单独调过的也要一起改
+    private func updateSubtitleMargins(_ change: (Double) -> Double?) {
+        func subs(_ tracks: inout [Track<SubtitleClip>]) {
+            for t in tracks.indices {
+                for c in tracks[t].clips.indices {
+                    if let m = tracks[t].clips[c].bottomMargin { tracks[t].clips[c].bottomMargin = change(m) }
+                }
+            }
+        }
+        func comps(_ tracks: inout [Track<CompoundClip>]) {
+            for t in tracks.indices {
+                for c in tracks[t].clips.indices {
+                    subs(&tracks[t].clips[c].subtitleTracks)
+                    comps(&tracks[t].clips[c].compoundTracks)
+                }
+            }
+        }
+        var all = tabs
+        for i in all.indices { subs(&all[i].subtitleTracks); comps(&all[i].compoundTracks) }
+        tabs = all
+    }
+
     /// 为新字幕轨自动计算 bottomMargin，避免与已有轨道重叠
     /// 新字幕轨道的默认样式。给了文本就按语言定字号（纯英文小一档）
     func newSubtitleStyle(for texts: [String] = []) -> SubtitleStyle {
@@ -546,9 +628,11 @@ extension ProjectState {
             // line (so bilingual / multi-language workflows don't merge).
             if let idx = subtitleTracks.firstIndex(where: { $0.clips.isEmpty }) {
                 subtitleTracks[idx].clips = clips
-                if subtitleTracks[idx].subtitleStyle == nil {
-                    subtitleTracks[idx].subtitleStyle = newSubtitleStyle()
-                }
+                let texts = clips.map(\.text)
+                // 空轨上记的字号可能是中文那档，也可能是改设置之前的旧默认值，一律按这份字幕的语言重定
+                var style = subtitleTracks[idx].subtitleStyle ?? newSubtitleStyle()
+                if !texts.isEmpty { style.fontSize = SubtitleStyle.defaultFontSize(forSubtitles: texts) }
+                subtitleTracks[idx].subtitleStyle = style
             } else {
                 var newTrack = Track<SubtitleClip>(clips: clips, label: "字幕")
                 newTrack.subtitleStyle = newSubtitleStyle(for: clips.map(\.text))
@@ -1119,12 +1203,13 @@ extension ProjectState {
     /// Insert a new subtitle clip into the active subtitle track at the playhead.
     /// 在播放头插入字幕。`text` 留空用默认占位文案 ——
     /// 聊天面板右键「添加到字幕」会把选中的文字带进来
-    func insertSubtitleAtPlayhead(text: String? = nil) {
+    /// `at` / `until`：指定起止秒（Agent 用）。不传就放播放头处。
+    /// 选轨、避让都按最终落点算，别先放播放头再挪 —— 挪过去可能压在同轨别的字幕上
+    func insertSubtitleAtPlayhead(text: String? = nil, at: Double? = nil, until: Double? = nil) {
         let snap = currentSnapshot()
 
-        let start = currentTime
-        let end   = min(currentTime + kNewClipDuration,
-                        max(duration, currentTime + kNewClipDuration))
+        let start = at ?? currentTime
+        let end   = until ?? (start + kNewClipDuration)
 
         let trackIdx: Int
         if let sid = selectedSubtitleClipID,
@@ -1172,10 +1257,11 @@ extension ProjectState {
     // MARK: - 文字/标题图层
 
     /// 在播放头插入文字图层（选中文字则在其轨道，否则用最后一条文字轨道，无则新建）
-    func addTextAtPlayhead(text: String? = nil) {
+    /// `at` / `until` 同 insertSubtitleAtPlayhead
+    func addTextAtPlayhead(text: String? = nil, at: Double? = nil, until: Double? = nil) {
         let snap = currentSnapshot()
-        let start = currentTime
-        let end   = currentTime + kNewClipDuration
+        let start = at ?? currentTime
+        let end   = until ?? (start + kNewClipDuration)
 
         let trackIdx: Int
         if let tid = selectedTextClipID,

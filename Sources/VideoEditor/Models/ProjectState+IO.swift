@@ -26,6 +26,7 @@ extension ProjectState {
         seedDefaultTrackOrder()
         subtitleBottomMargin = 5
         subtitleLineSpacing = 6
+        subtitleMarginShared = true
         undoStack.removeAll(); redoStack.removeAll()
         undoCount = 0; redoCount = 0
         currentTime = 0; duration = 60
@@ -120,6 +121,7 @@ extension ProjectState {
         adjustTracks = doc.adjustTracks ?? []
         subtitleBottomMargin = doc.subtitleBottomMargin ?? doc.subtitleStyles.first?.bottomMargin ?? 5
         subtitleLineSpacing = doc.subtitleLineSpacing ?? doc.subtitleStyles.first?.lineSpacing ?? 6
+        subtitleMarginShared = doc.subtitleMarginShared ?? true
         overlayTrackOrder = doc.overlayTrackOrder ?? []
         cover = doc.cover
         compoundTracks = doc.compoundTracks ?? []
@@ -264,6 +266,7 @@ extension ProjectState {
             projectBitrate: projectBitrate,
             subtitleBottomMargin: subtitleBottomMargin,
             subtitleLineSpacing: subtitleLineSpacing,
+            subtitleMarginShared: subtitleMarginShared,
             cover: cover,
             overlayTrackOrder: overlayTrackOrder.isEmpty ? nil : overlayTrackOrder,
             compoundTracks: compoundTracks.isEmpty ? nil : compoundTracks,

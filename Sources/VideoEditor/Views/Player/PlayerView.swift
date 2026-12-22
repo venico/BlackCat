@@ -611,20 +611,25 @@ private struct OverlayStack: View {
     /// 跟不上字幕切换，会拿上一条的高度排版 → 间距忽大忽小
     private func subtitleBottomPad(trackID: UUID, geoW: CGFloat, geoH: CGFloat,
                                    scale: CGFloat, time: Double) -> CGFloat {
-        let margin = geoH * project.subtitleBottomMargin / 100.0
         let spacing = CGFloat(project.subtitleLineSpacing) * scale
         let active = activeSubtitleTrackIDs()
-        guard let level = active.firstIndex(of: trackID), active.count > 1 else { return margin }
-        var pad = margin
-        for k in (level + 1)..<active.count {
-            guard let t = project.subtitleTracks.first(where: { $0.id == active[k] }),
+        // 从上到下：每条字幕 + 它的层高
+        let items: [(id: UUID, clip: SubtitleClip, h: CGFloat)] = active.compactMap { id in
+            guard let t = project.subtitleTracks.first(where: { $0.id == id }),
                   let clip = t.clips.first(where: { $0.startTime <= time && $0.endTime > time })
-            else { continue }
-            let s = t.subtitleStyle ?? SubtitleStyle()
-            let text = s.mergeLineBreaks ? SubtitleOverlay.mergeBreaks(clip.text) : clip.text
-            pad += s.layerSize(text: text, scale: scale, renderWidth: geoW).height + spacing
+            else { return nil }
+            return (id, clip, layerHeight(clip, t.subtitleStyle ?? SubtitleStyle(), scale: scale, geoW: geoW))
         }
+        var pad = SubtitleClip.stackPad(items.map(\.clip), global: project.subtitleBottomMargin,
+                                        heights: items.map(\.h), spacing: spacing, canvasHeight: geoH)
+        guard let level = items.firstIndex(where: { $0.id == trackID }) else { return pad }
+        for k in items.indices where k > level { pad += items[k].h + spacing }
         return pad
+    }
+
+    private func layerHeight(_ clip: SubtitleClip, _ s: SubtitleStyle, scale: CGFloat, geoW: CGFloat) -> CGFloat {
+        let text = s.mergeLineBreaks ? SubtitleOverlay.mergeBreaks(clip.text) : clip.text
+        return s.layerSize(text: text, scale: scale, renderWidth: geoW).height
     }
 
     private func subtitleAlign(_ a: String) -> TextAlignment {
@@ -818,14 +823,14 @@ private struct OverlayStack: View {
         // 原来是 ForEach 里每条各自 `.frame(alignment: .bottom)` + 同一个
         // subtitleBottomMargin，等于每条都贴到底边同一位置——中英双语轨直接叠在一起。
         // 进入复合片段编辑时看着正常，是因为那时走的是外层那条路径
-        let pairs: [(String, SubtitleStyle)] = compound.orderedSubtitleTracks.compactMap { subTrack in
+        let pairs: [(String, SubtitleStyle, SubtitleClip)] = compound.orderedSubtitleTracks.compactMap { subTrack in
             guard subTrack.isVisible else { return nil }
             let style = subTrack.subtitleStyle ?? SubtitleStyle()
             guard let clip = subTrack.clips.first(where: {
                 $0.startTime <= it && $0.endTime > it
             }) else { return nil }
             let text = style.mergeLineBreaks ? SubtitleOverlay.mergeBreaks(clip.text) : clip.text
-            return (text, style)
+            return (text, style, clip)
         }
         if !pairs.isEmpty {
             VStack(spacing: CGFloat(project.subtitleLineSpacing) * scale) {
@@ -835,7 +840,10 @@ private struct OverlayStack: View {
                         .multilineTextAlignment(subtitleAlign(pairs[i].1.alignment))
                 }
             }
-            .padding(.bottom, geo.size.height * project.subtitleBottomMargin / 100.0)
+            .padding(.bottom, SubtitleClip.stackPad(
+                pairs.map(\.2), global: project.subtitleBottomMargin,
+                heights: pairs.map { $0.1.layerSize(text: $0.0, scale: scale, renderWidth: geo.size.width).height },
+                spacing: CGFloat(project.subtitleLineSpacing) * scale, canvasHeight: geo.size.height))
             .frame(width: geo.size.width, height: geo.size.height, alignment: .bottom)
         }
     }

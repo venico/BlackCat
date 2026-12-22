@@ -387,6 +387,7 @@ final class ProjectState: ObservableObject {
     }
 
     @Published var subtitleBottomMargin: Double = 5   // 全局：所有字幕整体距下边缘 %
+    @Published var subtitleMarginShared = true       // 调「距下边缘」时所有片段一起动；关掉就只动选中那段
     @Published var subtitleLineSpacing: Double  = 6   // 全局：字幕轨道之间的间距 pt
 
     // Playback — 高频属性委托给 PlaybackClock，避免刷新全部视图

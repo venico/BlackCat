@@ -290,21 +290,20 @@ extension AgentToolbox {
         case "add_subtitle":
             guard let text = args["text"] as? String else { return .fail("缺 text") }
             let start = args["start"] as? Double ?? p.currentTime
-            p.insertSubtitleAtPlayhead(text: text)
-            if let id = p.subtitleTracks.flatMap(\.clips).last?.id {
-                let end = args["end"] as? Double ?? (start + 3)
-                p.updateSubtitleTime(id: id, start: start, end: max(start + 0.3, end))
-            }
+            let end = args["end"] as? Double ?? (start + 3)
+            p.insertSubtitleAtPlayhead(text: text, at: start, until: max(start + 0.3, end))
+            p.isSaved = false
+            p.scheduleAutoSave()
             return .ok("字幕已加：\(text)")
 
         case "add_text":
             guard let text = args["text"] as? String else { return .fail("缺 text") }
-            p.addTextAtPlayhead(text: text)
-            guard let id = p.textTracks.flatMap(\.clips).last?.id else { return .ok("文字已加。") }
             let start = args["start"] as? Double ?? p.currentTime
             let end = args["end"] as? Double ?? (start + 3)
+            p.addTextAtPlayhead(text: text, at: start, until: max(start + 0.3, end))
+            // 加完选中的就是刚加的那条；别取「最后一条」，轨道按时间排序，最后一条可能是别人
+            guard let id = p.selectedTextClipID else { return .ok("文字已加。") }
             p.updateTextClip(id: id) {
-                $0.startTime = start; $0.endTime = max(start + 0.3, end)
                 if let x = args["x"] as? Double { $0.posX = min(max(x, 0), 1) }
                 if let y = args["y"] as? Double { $0.posY = min(max(y, 0), 1) }
             }

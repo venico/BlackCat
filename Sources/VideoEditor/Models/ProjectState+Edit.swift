@@ -126,6 +126,7 @@ extension ProjectState {
                         audioSectionOrder: audioSectionOrder,
                         subtitleBottomMargin: subtitleBottomMargin,
                         subtitleLineSpacing: subtitleLineSpacing,
+                        subtitleMarginShared: subtitleMarginShared,
                         duration: duration,
                         mediaAssets: includeAssets ? mediaAssets : nil,
                         tabs: tabs,
@@ -167,6 +168,7 @@ extension ProjectState {
         audioSectionOrder = s.audioSectionOrder
         subtitleBottomMargin = s.subtitleBottomMargin
         subtitleLineSpacing  = s.subtitleLineSpacing
+        subtitleMarginShared = s.subtitleMarginShared
         duration       = s.duration
         if let assets = s.mediaAssets {
             mediaAssets = assets
@@ -247,6 +249,7 @@ extension ProjectState {
                         subtitleTracks[ti].clips[ci].endTime = t
                         var newClip = SubtitleClip(text: c.text, startTime: t, endTime: c.endTime)
                         newClip.assetID = c.assetID
+                        newClip.bottomMargin = c.bottomMargin
                         subtitleTracks[ti].clips.insert(newClip, at: ci + 1)
                         changed = true
                     }
@@ -1404,6 +1407,7 @@ extension ProjectState {
                 let st = t + offset
                 var newClip = SubtitleClip(text: clip.text, startTime: st, endTime: st + clip.duration)
                 newClip.assetID = clip.assetID
+                newClip.bottomMargin = clip.bottomMargin
                 var idx = subtitleTracks.indices.contains(trackIdx) ? trackIdx : 0
                 if subtitleTracks.indices.contains(idx) {
                     let hasOverlap = subtitleTracks[idx].clips.contains {

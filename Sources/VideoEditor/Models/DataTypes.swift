@@ -222,6 +222,23 @@ struct SubtitleClip: Identifiable, Equatable, Codable {
     var endTime: Double
     var duration: Double { endTime - startTime }
     var markers: [Marker]? = nil
+    /// 这条字幕自己的「距下边缘」%，nil = 跟全局走。整体移动时可能超出 0~100，
+    /// **存的时候不夹**，画的时候才夹 —— 不然推到头再拉回来，各段之间的高低差就没了
+    var bottomMargin: Double? = nil
+
+    /// 同一刻显示的几条字幕整组离底边多少 %。`active` 按从上到下排。
+    /// 谁调过就用谁的（最下面那条优先），都没调过用全局值。**整组用同一个值**，双语才不会叠在一起
+    static func stackMargin(_ active: [SubtitleClip], global: Double) -> Double {
+        active.reversed().compactMap(\.bottomMargin).first ?? global
+    }
+
+    /// 上面那个百分比换成像素。拉到 100% 时整组顶到画面上沿为止，不会跑出画面。预览和导出都走这里
+    static func stackPad(_ active: [SubtitleClip], global: Double, heights: [CGFloat],
+                         spacing: CGFloat, canvasHeight: CGFloat) -> CGFloat {
+        let total = heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
+        let want = canvasHeight * CGFloat(stackMargin(active, global: global)) / 100
+        return max(0, min(want, canvasHeight - total))
+    }
 }
 
 // MARK: - Transition
@@ -1394,6 +1411,7 @@ struct ProjectDocument: Codable {
     var projectBitrate: Int?
     var subtitleBottomMargin: Double?
     var subtitleLineSpacing: Double?
+    var subtitleMarginShared: Bool? = nil   // 旧项目没有这个字段，按「共用」算
     /// 项目封面（v5.3.0）。用户自己设计的那张，欢迎页最近文件优先显示它；
     /// 没设计过就还是按老规矩从素材里自动取一张
     var cover: ProjectCover?
@@ -1574,6 +1592,7 @@ struct ProjectSnapshot {
     var audioSectionOrder: [ProjectState.AudioSectionRef] = []
     var subtitleBottomMargin: Double
     var subtitleLineSpacing: Double
+    var subtitleMarginShared: Bool = true
     var duration: Double
     var mediaAssets: [MediaAsset]? = nil
     /// 整份标签页。上面那些散字段只是**当前这条**时间线的内容，
